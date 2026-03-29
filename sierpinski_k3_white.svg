@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="704" viewBox="0 0 800 704">
+<g>
+  <!-- Outer triangle outline -->
+  <polygon points="400.00,40.00 760.00,663.54 40.00,663.54" fill="none"
+    stroke="white" stroke-opacity="0.5" stroke-width="3"/>
+  <!-- Middle inverted triangle outline -->
+  <polygon points="220.00,351.77 580.00,351.77 400.00,663.54" fill="none"
+    stroke="white" stroke-opacity="0.35" stroke-width="2"/>
+
+  <polygon points="400.00,40.00 355.00,117.94 445.00,117.94" fill="white" stroke="white" stroke-opacity="0.7" stroke-width="1.5"/>
+  <polygon points="445.00,117.94 400.00,195.88 490.00,195.88" fill="white" stroke="white" stroke-opacity="0.7" stroke-width="1.5"/>
+  <polygon points="355.00,117.94 310.00,195.88 400.00,195.88" fill="white" stroke="white" stroke-opacity="0.7" stroke-width="1.5"/>
+  <polygon points="490.00,195.88 445.00,273.83 535.00,273.83" fill="white" stroke="white" stroke-opacity="0.7" stroke-width="1.5"/>
+  <polygon points="535.00,273.83 490.00,351.77 580.00,351.77" fill="white" stroke="white" stroke-opacity="0.7" stroke-width="1.5"/>
+  <polygon points="445.00,273.83 400.00,351.77 490.00,351.77" fill="white" stroke="white" stroke-opacity="0.7" stroke-width="1.5"/>
+  <polygon points="310.00,195.88 265.00,273.83 355.00,273.83" fill="white" stroke="white" stroke-opacity="0.7" stroke-width="1.5"/>
+  <polygon points="355.00,273.83 310.00,351.77 400.00,351.77" fill="white" stroke="white" stroke-opacity="0.7" stroke-width="1.5"/>
+  <polygon points="265.00,273.83 220.00,351.77 310.00,351.77" fill="white" stroke="white" stroke-opacity="0.7" stroke-width="1.5"/>
+  <polygon points="580.00,351.77 535.00,429.71 625.00,429.71" fill="white" stroke="white" stroke-opacity="0.7" stroke-width="1.5"/>
+  <polygon points="625.00,429.71 580.00,507.65 670.00,507.65" fill="white" stroke="white" stroke-opacity="0.7" stroke-width="1.5"/>
+  <polygon points="535.00,429.71 490.00,507.65 580.00,507.65" fill="white" stroke="white" stroke-opacity="0.7" stroke-width="1.5"/>
+  <polygon points="670.00,507.65 625.00,585.60 715.00,585.60" fill="white" stroke="white" stroke-opacity="0.7" stroke-width="1.5"/>
+  <polygon points="715.00,585.60 670.00,663.54 760.00,663.54" fill="white" stroke="white" stroke-opacity="0.7" stroke-width="1.5"/>
+  <polygon points="625.00,585.60 580.00,663.54 670.00,663.54" fill="white" stroke="white" stroke-opacity="0.7" stroke-width="1.5"/>
+  <polygon points="490.00,507.65 445.00,585.60 535.00,585.60" fill="white" stroke="white" stroke-opacity="0.7" stroke-width="1.5"/>
+  <polygon points="535.00,585.60 490.00,663.54 580.00,663.54" fill="white" stroke="white" stroke-opacity="0.7" stroke-width="1.5"/>
+  <polygon points="445.00,585.60 400.00,663.54 490.00,663.54" fill="white" stroke="white" stroke-opacity="0.7" stroke-width="1.5"/>
+  <polygon points="220.00,351.77 175.00,429.71 265.00,429.71" fill="white" stroke="white" stroke-opacity="0.7" stroke-width="1.5"/>
+  <polygon points="265.00,429.71 220.00,507.65 310.00,507.65" fill="white" stroke="white" stroke-opacity="0.7" stroke-width="1.5"/>
+  <polygon points="175.00,429.71 130.00,507.65 220.00,507.65" fill="white" stroke="white" stroke-opacity="0.7" stroke-width="1.5"/>
+  <polygon points="310.00,507.65 265.00,585.60 355.00,585.60" fill="white" stroke="white" stroke-opacity="0.7" stroke-width="1.5"/>
+  <polygon points="355.00,585.60 310.00,663.54 400.00,663.54" fill="white" stroke="white" stroke-opacity="0.7" stroke-width="1.5"/>
+  <polygon points="265.00,585.60 220.00,663.54 310.00,663.54" fill="white" stroke="white" stroke-opacity="0.7" stroke-width="1.5"/>
+  <polygon points="130.00,507.65 85.00,585.60 175.00,585.60" fill="white" stroke="white" stroke-opacity="0.7" stroke-width="1.5"/>
+  <polygon points="175.00,585.60 130.00,663.54 220.00,663.54" fill="white" stroke="white" stroke-opacity="0.7" stroke-width="1.5"/>
+  <polygon points="85.00,585.60 40.00,663.54 130.00,663.54" fill="white" stroke="white" stroke-opacity="0.7" stroke-width="1.5"/>
+</g>
+</svg>

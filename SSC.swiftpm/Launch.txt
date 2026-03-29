@@ -1,0 +1,9 @@
+1. Clear debug flags
+2. Clear defaults forcibly
+3. Remove tests
+4. Clean build
+5. Run MM CAS tests
+6. Remove all other build scopes
+7. Verify Package.swift scope
+8. XCBuild for all latest iPads
+9. Open from scratch and just straight run
