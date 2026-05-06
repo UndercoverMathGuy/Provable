@@ -39,12 +39,150 @@ final class WorkshopViewModel {
     private let witnessNames = ["j", "k", "m", "p", "q", "r", "s", "t", "u", "v", "w"]
     private var executedBlocks: [ProofBlock] = []
 
-    init(plan: LessonPlan) {
+    init(plan: LessonPlan, completedLessonIDs: [Int] = []) {
         self.plan = plan
         self.proofContext = ProofContext()
+        // Build the lesson-theorem catalog FIRST so setupContext + replay can
+        // resolve any saved `lesson_X` Use blocks. Without this, re-entering a
+        // lesson that uses an applied theorem would replay-fail with "theorem
+        // not registered".
+        Self.populateLessonTheoremCatalog(
+            plan: plan,
+            completedLessonIDs: completedLessonIDs,
+            registeredTheoremEntries: &registeredTheoremEntries,
+            availableTheorems: &availableTheorems
+        )
         setupContext(proofContext)
         // Initialize workspace immediately to avoid re-render on onAppear
         initializeWorkspaceSync()
+    }
+
+    // MARK: - Lesson Theorem Catalog
+
+    /// Build the catalog of theorems available via the Apply Theorem dropdown.
+    /// Populates both `registeredTheoremEntries` (used by `setupContext` to register
+    /// into any new ProofContext, including replays) and `availableTheorems` (the
+    /// user-facing dropdown list).
+    static func populateLessonTheoremCatalog(
+        plan: LessonPlan,
+        completedLessonIDs: [Int],
+        registeredTheoremEntries: inout [(label: String, entry: TheoremEntry)],
+        availableTheorems: inout [(label: String, displayName: String)]
+    ) {
+        var entries: [(label: String, entry: TheoremEntry)] = []
+        var displayList: [(label: String, displayName: String)] = []
+        var seenLabels: Set<String> = []
+
+        // Pre-registered theorems shown first (registered into ctx by setupContext
+        // separately via plan.preRegisteredTheorems)
+        for (label, entry) in plan.preRegisteredTheorems {
+            displayList.append((label, formatTheoremName(entry.name)))
+            seenLabels.insert(label)
+        }
+
+        // Candidate completed lessons whose proven theorem becomes available.
+        let candidates: [Int]
+        if DEBUG_UNLOCK_ALL_LESSONS {
+            candidates = (1...9).filter { $0 != plan.lessonId }
+        } else {
+            candidates = completedLessonIDs.filter { $0 != plan.lessonId }
+        }
+
+        for lessonId in candidates {
+            let label = "lesson_\(lessonId)"
+            guard !seenLabels.contains(label) else { continue }
+            let lessonPlan = LessonPlan.plan(for: lessonId)
+
+            // Prefer the lesson's explicit theorem statement (handles
+            // contradiction-style proofs where prePopulatedAssumes contain
+            // contradiction setup, not real hypotheses).
+            let entry: TheoremEntry = lessonPlan.theoremStatement
+                ?? buildTheoremFromPlan(lessonPlan)
+
+            entries.append((label, entry))
+            displayList.append((label, lessonPlan.title))
+            seenLabels.insert(label)
+        }
+
+        registeredTheoremEntries = entries
+        availableTheorems = displayList
+    }
+
+    /// Auto-generate a theorem from a lesson plan: hypotheses = pre-populated
+    /// assumes, conclusion = goal. Used when no `theoremStatement` is provided.
+    private static func buildTheoremFromPlan(_ plan: LessonPlan) -> TheoremEntry {
+        let hypotheses = plan.prePopulatedAssumes.map { assume -> [String] in
+            var tokens: [String] = [assume.condition.mmPredicate, "("]
+            for (i, expr) in assume.expressions.enumerated() {
+                if i > 0 { tokens.append(",") }
+                tokens.append(contentsOf: tokenizeExpression(expr))
+            }
+            tokens.append(")")
+            return tokens
+        }
+
+        var conclusionTokens: [String] = [plan.goalCondition.mmPredicate, "("]
+        for (i, expr) in plan.goalExpressions.enumerated() {
+            if i > 0 { conclusionTokens.append(",") }
+            conclusionTokens.append(contentsOf: tokenizeExpression(expr))
+        }
+        conclusionTokens.append(")")
+
+        let allExprs = plan.goalExpressions + plan.prePopulatedAssumes.flatMap { $0.expressions }
+        let variables = extractVariables(from: allExprs)
+
+        return TheoremEntry(
+            name: plan.title,
+            hypotheses: hypotheses,
+            conclusion: conclusionTokens,
+            variables: variables
+        )
+    }
+
+    private static func formatTheoremName(_ name: String) -> String {
+        name.replacingOccurrences(of: "_", with: " ")
+    }
+
+    private static func extractVariables(from expressions: [String]) -> [String] {
+        var vars = Set<String>()
+        for expr in expressions {
+            for char in expr where char.isLetter && char.isLowercase {
+                vars.insert(String(char))
+            }
+        }
+        return vars.sorted()
+    }
+
+    private static func tokenizeExpression(_ expr: String) -> [String] {
+        var tokens: [String] = []
+        var current = ""
+        let operators = Set<Character>("+-*/^(),")
+
+        for char in expr {
+            if char.isWhitespace {
+                if !current.isEmpty {
+                    tokens.append(current)
+                    current = ""
+                }
+            } else if operators.contains(char) {
+                if !current.isEmpty {
+                    tokens.append(current)
+                    current = ""
+                }
+                tokens.append(String(char))
+            } else {
+                current.append(char)
+            }
+        }
+        if !current.isEmpty {
+            tokens.append(current)
+        }
+        // Wrap in parentheses if multiple tokens (compound expression)
+        if tokens.count > 1 {
+            tokens.insert("(", at: 0)
+            tokens.append(")")
+        }
+        return tokens
     }
     
     /// Synchronous workspace initialization for use in init
@@ -210,17 +348,18 @@ final class WorkshopViewModel {
             caseSpecs: specs,
             caseSubItems: specs.map { _ in [] }
         )
-        // Pre-assign witness names so they show immediately
+        // Pre-assign witness names so they show immediately.
+        // Cases share witness names across cases (each case has its own scope),
+        // so the user sees `n = 2j` in case 1 and `n = 2j+1` in case 2.
         var names: [[String]] = []
-        var offset = 0
+        let firstName = peekWitnessName(offset: 0)
+        let secondName = peekWitnessName(offset: 1)
         for spec in specs {
             switch spec.condition {
             case .isEven, .isOdd, .divides:
-                names.append([peekWitnessName(offset: offset)])
-                offset += 1
+                names.append([firstName])
             case .isRational:
-                names.append([peekWitnessName(offset: offset), peekWitnessName(offset: offset + 1)])
-                offset += 2
+                names.append([firstName, secondName])
             default:
                 names.append([])
             }
@@ -411,13 +550,21 @@ final class WorkshopViewModel {
             if workspaceItems[i].blockType == .cases {
                 // Assign witness names for each case that needs one
                 if let specs = workspaceItems[i].caseSpecs {
+                    // Share witness names across cases — each case is its own scope,
+                    // so users see `n = 2j` in case 1 and `n = 2j+1` in case 2 instead
+                    // of `j`/`k`. Counter advances once per unique witness used.
                     var names: [[String]] = []
+                    var firstName: String? = nil
+                    var secondName: String? = nil
                     for spec in specs {
                         switch spec.condition {
                         case .isEven, .isOdd, .divides:
-                            names.append([nextWitnessName()])
+                            if firstName == nil { firstName = nextWitnessName() }
+                            names.append([firstName!])
                         case .isRational:
-                            names.append([nextWitnessName(), nextWitnessName()])
+                            if firstName == nil { firstName = nextWitnessName() }
+                            if secondName == nil { secondName = nextWitnessName() }
+                            names.append([firstName!, secondName!])
                         default:
                             names.append([])
                         }

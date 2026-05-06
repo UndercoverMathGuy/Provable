@@ -8,6 +8,7 @@ struct BlockPaletteView: View {
     var onDragEnded: (CGSize) -> Void
     var onBlockTapped: (WorkspaceBlockType) -> Void
     var animatingBlockType: WorkspaceBlockType? = nil
+    var highlightedBlockType: WorkspaceBlockType? = nil
     var onHelpTapped: ((WorkspaceBlockType, CGRect) -> Void)? = nil
 
     var body: some View {
@@ -24,6 +25,7 @@ struct BlockPaletteView: View {
                         PaletteDraggableBlock(
                             blockType: blockType,
                             coordinateSpaceName: coordinateSpaceName,
+                            isHighlighted: highlightedBlockType == blockType,
                             onDragStarted: onDragStarted,
                             onDragChanged: onDragChanged,
                             onDragEnded: onDragEnded,
@@ -44,13 +46,14 @@ struct BlockPaletteView: View {
             Spacer()
         }
         .frame(maxHeight: .infinity)
-        .background(.ultraThinMaterial)
+        .background(Color.appBackground)
     }
 }
 
 private struct PaletteDraggableBlock: View {
     let blockType: WorkspaceBlockType
     let coordinateSpaceName: String
+    let isHighlighted: Bool
     let onDragStarted: (WorkspaceBlockType, CGPoint) -> Void
     let onDragChanged: (CGSize) -> Void
     let onDragEnded: (CGSize) -> Void
@@ -59,6 +62,7 @@ private struct PaletteDraggableBlock: View {
 
     @State private var isDragging = false
     @State private var blockFrame: CGRect = .zero
+    @State private var pulseGlow = false
 
     var body: some View {
         HStack(spacing: 8) {
@@ -84,9 +88,33 @@ private struct PaletteDraggableBlock: View {
                     }
             }
         )
+        .overlay {
+            if isHighlighted {
+                RoundedRectangle(cornerRadius: 8)
+                    .stroke(Color.yellow.opacity(pulseGlow ? 0.8 : 0.3), lineWidth: 2)
+                    .shadow(color: .yellow.opacity(pulseGlow ? 0.7 : 0.2), radius: pulseGlow ? 14 : 5)
+                    .shadow(color: .yellow.opacity(pulseGlow ? 0.4 : 0.1), radius: pulseGlow ? 22 : 9)
+            }
+        }
         .overlay(alignment: .topTrailing) {
             BlockHelpButton(blockType: blockType, onTap: onHelpTapped)
                 .offset(x: 8, y: -8)
+        }
+        .onAppear {
+            if isHighlighted {
+                withAnimation(.easeInOut(duration: 1.0).repeatForever(autoreverses: true)) {
+                    pulseGlow = true
+                }
+            }
+        }
+        .onChange(of: isHighlighted) { _, highlighted in
+            if highlighted {
+                withAnimation(.easeInOut(duration: 1.0).repeatForever(autoreverses: true)) {
+                    pulseGlow = true
+                }
+            } else {
+                pulseGlow = false
+            }
         }
         .opacity(isDragging ? 0.4 : 1.0)
         .scaleEffect(isDragging ? 0.95 : 1.0)

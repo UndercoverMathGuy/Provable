@@ -34,26 +34,35 @@ struct TierProgressView: View {
                 .scrollTargetBehavior(.paging)
                 .scrollPosition(id: $scrolledTier)
                 .onAppear {
-                    // Check for pending tier scroll animation (after completing a lesson and leveling up)
                     if let targetTier = pendingTierScrollAnimation {
-                        // Start at previous tier, then animate to new tier
-                        scrolledTier = max(1, targetTier - 1)
-                        
-                        // Animate to new tier after a brief delay
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                            withAnimation(.easeInOut(duration: 0.6)) {
-                                scrolledTier = targetTier
-                            }
-                        }
-                        pendingTierScrollAnimation = nil
+                        runTierScroll(to: targetTier)
                     } else if scrolledTier == nil {
-                        // Only set initial position if not already set (first load)
-                        // Don't auto-jump when returning from reviewing a past proof
+                        // Only set initial position if not already set (first load).
+                        // Don't auto-jump when returning from reviewing a past proof.
                         scrolledTier = currentTier
                     }
                 }
+                .onChange(of: pendingTierScrollAnimation) { _, target in
+                    // Fires when the Sierpinski animation finishes and LearnView promotes
+                    // pendingTierAfterAnimation → pendingTierScrollAnimation. onAppear
+                    // alone misses this because TierProgressView is already on screen.
+                    if let target { runTierScroll(to: target) }
+                }
             }
         }
+    }
+
+    private func runTierScroll(to targetTier: Int) {
+        // Start at previous tier (or current if we're already there), then animate up
+        if scrolledTier != targetTier - 1 {
+            scrolledTier = max(1, targetTier - 1)
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+            withAnimation(.easeInOut(duration: 0.6)) {
+                scrolledTier = targetTier
+            }
+        }
+        pendingTierScrollAnimation = nil
     }
 }
 
@@ -67,6 +76,7 @@ private struct TierPage: View {
     let onSelectLesson: (Int) -> Void
     
     @State private var lockedMessageLessonId: Int? = nil
+    @State private var hasEntered: Bool = false
     
     var body: some View {
         // Use GeometryReader to truly center content vertically
@@ -75,12 +85,12 @@ private struct TierPage: View {
                 // Tier header
                 VStack(spacing: 10) {
                     Text("TIER \(tier)")
-                        .font(.subheadline.weight(.heavy))
+                        .font(.system(.subheadline, design: .rounded).weight(.heavy))
                         .foregroundStyle(isCurrentTier ? Color.accentColor : Color.secondary)
                         .tracking(2)
-                    
+
                     Text(tierName)
-                        .font(.title.weight(.bold))
+                        .font(.system(.largeTitle, design: .rounded).weight(.bold))
                         .foregroundStyle(.primary)
                 }
                 .padding(.bottom, 48)
@@ -121,7 +131,7 @@ private struct TierPage: View {
                                 // Title or locked message on the right
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(lesson.title)
-                                        .font(.body.weight(.medium))
+                                        .font(.system(.body, design: .rounded).weight(.semibold))
                                         .foregroundStyle(lesson.status == .completed ? .secondary : .primary)
                                         .lineLimit(2)
                                     
@@ -137,13 +147,18 @@ private struct TierPage: View {
                                 
                                 Spacer()
                             }
-                            
+
                         }
+                        .opacity(hasEntered ? 1 : 0)
+                        .animation(.easeOut(duration: 0.35).delay(Double(index) * 0.06), value: hasEntered)
                     }
                 }
             }
             .frame(width: geo.size.width, height: geo.size.height)
             .padding(.horizontal, 24)
+            .onAppear {
+                hasEntered = true
+            }
         }
     }
     
@@ -181,5 +196,5 @@ private struct TierPage: View {
         pendingTierScrollAnimation: $pendingAnimation
     )
     .frame(width: 300)
-    .background(Color(.systemBackground))
+    .background(Color.appBackground)
 }

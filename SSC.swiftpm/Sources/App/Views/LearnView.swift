@@ -48,11 +48,17 @@ struct LearnView: View {
                 .padding()
             }
         }
+        .background(Color.appBackground)
         .navigationTitle("Proofs")
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(for: Int.self) { lessonId in
-            WorkshopView(lessonId: lessonId)
-                .id(lessonId)
+            ZStack {
+                Color.appBackground
+                    .ignoresSafeArea()
+                WorkshopView(lessonId: lessonId)
+            }
+            .id(lessonId)
+            .navigationBarTitleDisplayMode(.inline)
         }
     }
 }

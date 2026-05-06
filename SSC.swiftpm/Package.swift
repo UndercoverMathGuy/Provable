@@ -19,7 +19,7 @@ let package = Package(
             targets: ["App"],
             bundleIdentifier: "roguelemon.SSC",
             teamIdentifier: "V59JAA7JTG",
-            displayVersion: "4.20",
+            displayVersion: "6.7",
             bundleVersion: "1",
             appIcon: .asset("AppIcon"),
             accentColor: .presetColor(.indigo),

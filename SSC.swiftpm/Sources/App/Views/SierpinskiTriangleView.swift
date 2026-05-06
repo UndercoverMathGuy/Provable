@@ -25,6 +25,7 @@ struct SierpinskiTriangleView: View {
     @State private var animatingTriangleIndex: Int = -1  // Which triangle (0, 1, 2) is animating
     @State private var animatingTier: Int = -1  // Which tier is animating
     @State private var pendingRotationTriangle: (tier: Int, index: Int)? = nil  // Hide triangle until animation starts
+    @State private var idleBreathing: Bool = false  // Subtle drift so the triangle feels alive at rest
     
     // Computed property to determine if any animation is running or pending
     private var isAnimating: Bool {
@@ -127,8 +128,13 @@ struct SierpinskiTriangleView: View {
                 .shadow(color: Color.accentColor.opacity(0.3), radius: 20, x: 0, y: 5)
             }
         }
+        .scaleEffect(idleBreathing ? 1.012 : 0.992)
+        .offset(y: idleBreathing ? -3 : 3)
         .onAppear {
             checkPendingAnimation()
+            withAnimation(.easeInOut(duration: 4.5).repeatForever(autoreverses: true)) {
+                idleBreathing = true
+            }
         }
         .task(id: pendingAnimation?.index) {
             checkPendingAnimation()

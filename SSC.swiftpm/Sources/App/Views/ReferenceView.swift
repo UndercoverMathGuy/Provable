@@ -87,6 +87,8 @@ struct ReferenceView: View {
                 }
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(Color.appBackground)
         .navigationTitle("Reference Guide")
     }
 }

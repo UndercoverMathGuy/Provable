@@ -10,7 +10,24 @@ struct TutorialSplashView: View {
     @State private var navigatingForward: Bool = true
     
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
     @AccessibilityFocusState private var isTutorialFocused: Bool
+
+    private var splashBackground: Color {
+        colorScheme == .dark
+            ? Color(red: 0.13, green: 0.11, blue: 0.09)
+            : Color(red: 247/255, green: 240/255, blue: 228/255)
+    }
+
+    private var equationColor: Color {
+        colorScheme == .dark
+            ? Color(red: 0.92, green: 0.93, blue: 0.95)
+            : MarkdownText.inkBlue
+    }
+
+    private var splashAccent: Color {
+        WorkspaceBlockType.introduce.color
+    }
     
     private var isLastPage: Bool { currentPage == pages.count - 1 }
     
@@ -44,44 +61,20 @@ struct TutorialSplashView: View {
                     .padding(.top, 24)
                     .padding(.bottom, 12)
                     
-                    // Animation area (top 40%)
-                    if let page = pages[safe: currentPage], let animation = page.animation {
-                        TutorialAnimationView(animation: animation, animationId: page.id)
-                            .frame(height: splashHeight * 0.35)
-                            .clipShape(RoundedRectangle(cornerRadius: 16))
-                            .padding(.horizontal, 20)
-                            .id(currentPage)
-                            .transition(pageTransition)
-                    } else {
-                        // Placeholder when no animation
-                        RoundedRectangle(cornerRadius: 12)
-                            .fill(Color(.systemGroupedBackground).opacity(0.5))
-                            .frame(height: splashHeight * 0.3)
-                            .overlay(
-                                VStack(spacing: 8) {
-                                    Image(systemName: "play.rectangle")
-                                        .font(.system(size: 36))
-                                        .foregroundStyle(.secondary)
-                                    Text("Animation Preview")
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                }
-                            )
-                            .padding(.horizontal, 20)
-                            .id(currentPage)
-                            .transition(pageTransition)
-                    }
-                    
-                    // Text content (bottom 60%)
+                    // Text content
                     VStack(spacing: 12) {
                         
                         Text(pages[safe: currentPage]?.title ?? "")
-                            .font(.title2.weight(.bold))
+                            .font(.system(.title2, design: .rounded).weight(.bold))
                             .multilineTextAlignment(.center)
                         
-                        Text(pages[safe: currentPage]?.body ?? "")
-                            .font(.body)
-                            .foregroundStyle(.secondary)
+                        MarkdownText(
+                            pages[safe: currentPage]?.body ?? "",
+                            equationColor: equationColor,
+                            equationFont: .system(.body, design: .rounded).italic().weight(.bold)
+                        )
+                            .font(.system(.body, design: .rounded))
+                            .foregroundStyle(Color.primary.opacity(0.85))
                             .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -96,7 +89,7 @@ struct TutorialSplashView: View {
                     HStack(spacing: 8) {
                         ForEach(0..<pages.count, id: \.self) { index in
                             Circle()
-                                .fill(index == currentPage ? Color.accentColor : Color.secondary.opacity(0.3))
+                                .fill(index == currentPage ? splashAccent : Color.secondary.opacity(0.3))
                                 .frame(width: 8, height: 8)
                         }
                     }
@@ -157,7 +150,7 @@ struct TutorialSplashView: View {
                             .padding(.vertical, 12)
                             .background(
                                 Capsule()
-                                    .fill(Color.accentColor)
+                                    .fill(splashAccent)
                             )
                         }
                         .accessibilityLabel(isLastPage ? "Start proof" : "Continue to next page")
@@ -183,12 +176,8 @@ struct TutorialSplashView: View {
                 .padding(12)
                 }
                 .background(
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 24)
-                            .fill(.regularMaterial)
-                        RoundedRectangle(cornerRadius: 24)
-                            .fill(Color(.systemBackground).opacity(0.4))
-                    }
+                    RoundedRectangle(cornerRadius: 24)
+                        .fill(splashBackground)
                 )
                 .clipShape(RoundedRectangle(cornerRadius: 24))
                 .shadow(color: .black.opacity(0.2), radius: 30, y: 10)
@@ -257,13 +246,8 @@ private extension Array {
     TutorialSplashView(
         pages: [
             TutorialPage(
-                animation: TutorialAnimation(
-                    steps: [
-                        AnimationStep(blockType: .assume, expressionText: "a", condition: .isEven),
-                        AnimationStep(blockType: .assume, expressionText: "b", condition: .isEven, delay: 0.5),
-                    ]
-                ),
-                title: "Welcome to Sum of Even Numbers is Even",
+                animation: nil,
+                title: "Welcome!",
                 body: "In this proof, you'll show that adding two even numbers always gives an even result."
             ),
         ],
@@ -276,13 +260,8 @@ private extension Array {
     TutorialSplashView(
         pages: [
             TutorialPage(
-                animation: TutorialAnimation(
-                    steps: [
-                        AnimationStep(blockType: .assume, expressionText: "a", condition: .isEven),
-                        AnimationStep(blockType: .assume, expressionText: "b", condition: .isEven, delay: 0.5),
-                    ]
-                ),
-                title: "Welcome to Sum of Even Numbers is Even",
+                animation: nil,
+                title: "Welcome!",
                 body: "In this proof, you'll show that adding two even numbers always gives an even result."
             ),
             TutorialPage(

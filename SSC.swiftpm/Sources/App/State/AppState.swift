@@ -66,6 +66,8 @@ final class AppState {
 
     func completeLesson(_ lessonId: Int) {
         guard let idx = lessons.firstIndex(where: { $0.id == lessonId }) else { return }
+        // Skip if already completed — re-completing a past proof shouldn't refire the triangle animation
+        guard lessons[idx].status != .completed else { return }
         let completedLesson = lessons[idx]
         let oldTier = currentTier
         lessons[idx].status = .completed

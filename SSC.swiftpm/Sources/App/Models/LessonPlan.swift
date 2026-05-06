@@ -21,6 +21,11 @@ struct LessonPlan {
     let hintText: String
     let prePopulatedAssumes: [PrePopulatedAssume]
     let prePopulatedCases: PrePopulatedCases?
+    /// Explicit theorem this lesson exports for use in later lessons.
+    /// Overrides the default "hypotheses = prePopulatedAssumes, conclusion = goal"
+    /// auto-generation. Required for proofs by contradiction (where the assume
+    /// list contains setup hypotheses that aren't part of the theorem statement).
+    let theoremStatement: TheoremEntry?
 
     init(
         lessonId: Int,
@@ -30,7 +35,8 @@ struct LessonPlan {
         preRegisteredTheorems: [(label: String, entry: TheoremEntry)],
         hintText: String,
         prePopulatedAssumes: [PrePopulatedAssume],
-        prePopulatedCases: PrePopulatedCases? = nil
+        prePopulatedCases: PrePopulatedCases? = nil,
+        theoremStatement: TheoremEntry? = nil
     ) {
         self.lessonId = lessonId
         self.title = title
@@ -40,6 +46,7 @@ struct LessonPlan {
         self.hintText = hintText
         self.prePopulatedAssumes = prePopulatedAssumes
         self.prePopulatedCases = prePopulatedCases
+        self.theoremStatement = theoremStatement
     }
 
     static func plan(for lessonId: Int) -> LessonPlan {
@@ -142,7 +149,15 @@ struct LessonPlan {
                 prePopulatedAssumes: [
                     PrePopulatedAssume(expressions: ["n^2"], condition: .isEven),
                     PrePopulatedAssume(expressions: ["n"], condition: .isOdd),
-                ]
+                ],
+                // Explicit theorem statement — the second assume (odd(n)) is
+                // contradiction setup, NOT a real hypothesis of the exported result.
+                theoremStatement: TheoremEntry(
+                    name: "Even Square Implies Even Number",
+                    hypotheses: [["even", "(", "(", "n", "^", "2", ")", ")"]],
+                    conclusion: ["even", "(", "n", ")"],
+                    variables: ["n"]
+                )
             )
         // LESSON 8: Dividing a Sum
         case 8:
@@ -160,19 +175,14 @@ struct LessonPlan {
             )
         // LESSON 9: Square Root of 2 is Irrational
         case 9:
+            // Note: lesson 7 ("Even Square Implies Even Number") is exported via
+            // its `theoremStatement`, so we don't pre-register a duplicate here.
             return LessonPlan(
                 lessonId: 9,
                 title: "Square Root of 2 is Irrational",
                 goalExpressions: ["2^(1/2)"],
                 goalCondition: .isIrrational,
-                preRegisteredTheorems: [
-                    ("square_even_implies_even", TheoremEntry(
-                        name: "square_even_implies_even",
-                        hypotheses: [["even", "(", "(", "x", "^", "2", ")", ")"]],
-                        conclusion: ["even", "(", "x", ")"],
-                        variables: ["x"]
-                    ))
-                ],
+                preRegisteredTheorems: [],
                 hintText: "Assume √2 is rational with witnesses a, b",
                 prePopulatedAssumes: [
                     PrePopulatedAssume(expressions: ["2^(1/2)"], condition: .isRational),

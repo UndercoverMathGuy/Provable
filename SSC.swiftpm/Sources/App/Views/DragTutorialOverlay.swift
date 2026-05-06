@@ -54,22 +54,22 @@ struct DragTutorialOverlay: View {
         if isPortrait {
             // Horizontal palette at bottom (120pt tall)
             // Algebra is the 3rd block in the horizontal scroll
-            return CGPoint(x: size.width * 0.35, y: size.height - 60)
+            return CGPoint(x: size.width * 0.35, y: size.height - 60 + 44)
         } else {
             // Vertical palette on left — "BLOCKS" header ~40pt, each block ~54pt (44+10 spacing)
             // Algebra is index 2: y ≈ 40 + 2*54 + 22 = 170pt from top of palette
-            return CGPoint(x: paletteWidth / 2, y: 170)
+            return CGPoint(x: paletteWidth / 2, y: 170 + 44)
         }
     }
 
     private func workspaceTarget(in size: CGSize) -> CGPoint {
         if isPortrait {
             // Workspace occupies the top portion (above the 120pt palette)
-            return CGPoint(x: (size.width - sidebarWidth) / 2, y: 200)
+            return CGPoint(x: (size.width - sidebarWidth) / 2, y: 200 + 44)
         } else {
             // Workspace is between palette and sidebar — slightly below palette origin
             let workspaceCenter = paletteWidth + (size.width - paletteWidth - sidebarWidth) / 2
-            return CGPoint(x: workspaceCenter, y: 230)
+            return CGPoint(x: workspaceCenter, y: 230 + 44)
         }
     }
 

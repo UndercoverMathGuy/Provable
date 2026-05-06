@@ -19,6 +19,7 @@ struct WorkspaceBlockView: View {
     @FocusState private var nameFocused: Bool  // Separate focus for introduce name field
     @FocusState private var definitionFocused: Bool  // Separate focus for introduce definition field
     @State private var shakeOffset: CGFloat = 0
+    @State private var successPulse: CGFloat = 1.0
     @State private var editingFields = false
     @State private var hasAutoFocused = false  // Track if we've auto-focused for introduce blocks
     
@@ -70,6 +71,7 @@ struct WorkspaceBlockView: View {
         .padding(.top, hasTopNotch ? -notchDepth : 0) // Tessellate with block above
         .contentShape(Rectangle())
         .offset(x: shakeOffset)
+        .scaleEffect(successPulse)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(accessibilityBlockLabel)
         .accessibilityHint(item.isPrePlaced ? "This block is locked and cannot be moved" : "Use actions to move or delete")
@@ -167,13 +169,13 @@ struct WorkspaceBlockView: View {
     private var headerRow: some View {
         HStack(spacing: 6) {
             Image(systemName: item.blockType.icon)
-                .font(.system(size: 12, weight: .bold))
+                .font(.system(size: 18, weight: .bold))
             Text(item.blockType.displayName.uppercased())
-                .font(.caption2.weight(.heavy))
+                .font(.subheadline.weight(.heavy))
             Spacer()
             if item.isPrePlaced {
                 Image(systemName: "lock.fill")
-                    .font(.system(size: 9))
+                    .font(.system(size: 14))
                     .foregroundStyle(.white.opacity(0.4))
             }
         }
@@ -190,7 +192,7 @@ struct WorkspaceBlockView: View {
             EmptyView()
         } else if let subtitle = item.subtitleText {
             Text(subtitle)
-                .font(.caption)
+                .font(.callout)
                 .foregroundStyle(.white.opacity(0.65))
                 .padding(.top, 2)
         }
@@ -202,7 +204,7 @@ struct WorkspaceBlockView: View {
     private var errorRow: some View {
         if case .failure(let msg) = item.executionState {
             Text(msg)
-                .font(.caption2)
+                .font(.subheadline)
                 .foregroundStyle(.white)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
@@ -230,7 +232,7 @@ struct WorkspaceBlockView: View {
     
     private var useFields: some View {
         HStack(spacing: 6) {
-            Text("Use").font(.callout).foregroundStyle(.white.opacity(0.8))
+            Text("Use").font(.body).foregroundStyle(.white.opacity(0.8))
             theoremPicker
         }
     }
@@ -250,11 +252,11 @@ struct WorkspaceBlockView: View {
         } label: {
             HStack(spacing: 4) {
                 Text(theoremDisplayName)
-                    .font(.callout.weight(.medium))
+                    .font(.body.weight(.medium))
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold))
+                Image(systemName: "chevron.down").font(.system(size: 14, weight: .bold))
             }
             .foregroundStyle(.white)
             .padding(.horizontal, 10)
@@ -278,11 +280,11 @@ struct WorkspaceBlockView: View {
         if item.isPrePlaced {
             HStack(spacing: 6) {
                 Text(conditionDisplayText)
-                    .font(.body.weight(.medium))
+                    .font(.title3.weight(.medium))
                     .foregroundStyle(.white)
                 if let subtitle = item.subtitleText {
                     Text("(\(subtitle))")
-                        .font(.subheadline)
+                        .font(.system(.body, design: .rounded).italic().weight(.bold))
                         .foregroundStyle(.white.opacity(0.6))
                 }
             }
@@ -291,7 +293,7 @@ struct WorkspaceBlockView: View {
                 HStack(spacing: 4) {
                     inlineField("expression", text: $item.expressionText)
                     if item.condition != .divides {
-                        Text("is").font(.caption).foregroundStyle(.white.opacity(0.7))
+                        Text("is").font(.callout).foregroundStyle(.white.opacity(0.7))
                     }
                     conditionPicker
                     if item.condition == .divides {
@@ -299,7 +301,7 @@ struct WorkspaceBlockView: View {
                     }
                     if let subtitle = item.subtitleText {
                         Text("(\(subtitle))")
-                            .font(.subheadline)
+                            .font(.system(.subheadline, design: .rounded).italic().weight(.bold))
                             .foregroundStyle(.white.opacity(0.6))
                     }
                     Spacer()
@@ -310,9 +312,9 @@ struct WorkspaceBlockView: View {
 
     private var introduceFields: some View {
         HStack(spacing: 4) {
-            Text("Let").font(.callout).foregroundStyle(.white.opacity(0.8))
+            Text("Let").font(.body).foregroundStyle(.white.opacity(0.8))
             introduceNameField
-            Text("=").font(.callout).foregroundStyle(.white.opacity(0.8))
+            Text("=").font(.body).foregroundStyle(.white.opacity(0.8))
             introduceDefinitionField
             Spacer()
         }
@@ -322,7 +324,7 @@ struct WorkspaceBlockView: View {
     private var introduceDefinitionField: some View {
         if editingFields {
             TextField("definition", text: $item.definitionText)
-                .font(.callout.monospaced())
+                .font(.system(.body, design: .rounded).italic().weight(.bold))
                 .foregroundStyle(.white)
                 .padding(.horizontal, 6)
                 .padding(.vertical, 3)
@@ -340,7 +342,7 @@ struct WorkspaceBlockView: View {
                 }
         } else {
             Text(item.definitionText.isEmpty ? "definition" : item.definitionText)
-                .font(.callout.monospaced())
+                .font(.system(.body, design: .rounded).italic().weight(.bold))
                 .foregroundStyle(item.definitionText.isEmpty ? .white.opacity(0.4) : .white)
                 .padding(.horizontal, 6)
                 .padding(.vertical, 3)
@@ -358,7 +360,7 @@ struct WorkspaceBlockView: View {
     private var introduceNameField: some View {
         if editingFields {
             TextField("name", text: $item.variableName)
-                .font(.callout.monospaced())
+                .font(.system(.body, design: .rounded).italic().weight(.bold))
                 .foregroundStyle(.white)
                 .padding(.horizontal, 6)
                 .padding(.vertical, 3)
@@ -385,7 +387,7 @@ struct WorkspaceBlockView: View {
                 }
         } else {
             Text(item.variableName.isEmpty ? "name" : item.variableName)
-                .font(.callout.monospaced())
+                .font(.system(.body, design: .rounded).italic().weight(.bold))
                 .foregroundStyle(item.variableName.isEmpty ? .white.opacity(0.4) : .white)
                 .padding(.horizontal, 6)
                 .padding(.vertical, 3)
@@ -403,7 +405,7 @@ struct WorkspaceBlockView: View {
         VStack(alignment: .leading, spacing: 2) {
             if editingFields {
                 TextField("lhs = rhs", text: $item.equationText)
-                    .font(.callout.monospaced())
+                    .font(.system(.body, design: .rounded).italic().weight(.bold))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 8)
@@ -419,7 +421,7 @@ struct WorkspaceBlockView: View {
                     }
             } else {
                 Text(item.equationText.isEmpty ? "tap to enter equation" : prettyPrintEquations(item.equationText))
-                    .font(.callout.monospaced())
+                    .font(.system(.body, design: .rounded).italic().weight(.bold))
                     .foregroundStyle(item.equationText.isEmpty ? .white.opacity(0.4) : .white)
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
@@ -453,7 +455,7 @@ struct WorkspaceBlockView: View {
             HStack(spacing: 4) {
                 inlineField("expression", text: $item.expressionText)
                 if item.condition != .divides {
-                    Text("is").font(.caption).foregroundStyle(.white.opacity(0.7))
+                    Text("is").font(.callout).foregroundStyle(.white.opacity(0.7))
                 }
                 conditionPicker
                 if item.condition == .divides {
@@ -466,8 +468,8 @@ struct WorkspaceBlockView: View {
 
     private var contradictionLabel: some View {
         HStack(spacing: 6) {
-            Image(systemName: "bolt.fill").font(.callout)
-            Text("Contradiction!").font(.callout.weight(.bold))
+            Image(systemName: "bolt.fill").font(.body)
+            Text("Contradiction!").font(.body.weight(.bold))
             Spacer()
         }
         .foregroundStyle(.white)
@@ -479,7 +481,7 @@ struct WorkspaceBlockView: View {
     private func inlineField(_ placeholder: String, text: Binding<String>, maxW: CGFloat = 130) -> some View {
         if editingFields {
             TextField(placeholder, text: text)
-                .font(.callout.monospaced())
+                .font(.system(.body, design: .rounded).italic().weight(.bold))
                 .foregroundStyle(.white)
                 .padding(.horizontal, 6)
                 .padding(.vertical, 3)
@@ -491,7 +493,7 @@ struct WorkspaceBlockView: View {
                 .frame(maxWidth: maxW)
         } else {
             Text(text.wrappedValue.isEmpty ? placeholder : text.wrappedValue)
-                .font(.callout.monospaced())
+                .font(.system(.body, design: .rounded).italic().weight(.bold))
                 .foregroundStyle(text.wrappedValue.isEmpty ? .white.opacity(0.4) : .white)
                 .lineLimit(1)
                 .padding(.horizontal, 6)
@@ -516,8 +518,8 @@ struct WorkspaceBlockView: View {
             }
         } label: {
             HStack(spacing: 2) {
-                Text(item.condition.displayName).font(.caption.weight(.medium))
-                Image(systemName: "chevron.down").font(.system(size: 7, weight: .bold))
+                Text(item.condition.displayName).font(.callout.weight(.medium))
+                Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold))
             }
             .foregroundStyle(.white)
             .padding(.horizontal, 6)
@@ -605,7 +607,17 @@ struct WorkspaceBlockView: View {
                 }
             }
         case .success where old != .success:
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            if !reduceMotion {
+                withAnimation(.spring(response: 0.18, dampingFraction: 0.45)) {
+                    successPulse = 1.02
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) {
+                    withAnimation(.spring(response: 0.35, dampingFraction: 0.55)) {
+                        successPulse = 1.0
+                    }
+                }
+            }
         default:
             break
         }

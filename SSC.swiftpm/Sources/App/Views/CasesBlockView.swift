@@ -43,8 +43,7 @@ struct CasesBlockView: View {
         VStack(alignment: .leading, spacing: 0) {
             headerBar
             ForEach(Array((item.caseSpecs ?? []).enumerated()), id: \.offset) { caseIdx, spec in
-                caseSeparator(index: caseIdx, spec: spec)
-                caseBody(caseIndex: caseIdx)
+                caseSection(caseIndex: caseIdx, spec: spec)
             }
             footerBar
             errorRow
@@ -122,21 +121,21 @@ struct CasesBlockView: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
                 Image(systemName: "arrow.branch")
-                    .font(.system(size: 12, weight: .bold))
+                    .font(.system(size: 18, weight: .bold))
                 Text("WHAT IF")
-                    .font(.caption2.weight(.heavy))
+                    .font(.subheadline.weight(.heavy))
                 Spacer()
                 executionBadge
                 if item.isPrePlaced {
                     Image(systemName: "lock.fill")
-                        .font(.system(size: 9))
+                        .font(.system(size: 14))
                         .foregroundStyle(.white.opacity(0.4))
                 }
             }
             if !item.isPrePlaced {
                 HStack(spacing: 4) {
                     splitVariableField
-                    Text("is even or odd").font(.caption2).foregroundStyle(.white.opacity(0.7))
+                    Text("is even or odd").font(.subheadline).foregroundStyle(.white.opacity(0.7))
                 }
             }
         }
@@ -147,7 +146,7 @@ struct CasesBlockView: View {
 
     private var splitVariableField: some View {
         TextField("var", text: $item.splitVariable)
-            .font(.caption.monospaced())
+            .font(.callout.monospaced())
             .foregroundStyle(.white)
             .autocorrectionDisabled()
             .textInputAutocapitalization(.never)
@@ -214,6 +213,38 @@ struct CasesBlockView: View {
         onCommit()
     }
 
+    // MARK: - Case Section (Separator + Body with drop zone)
+    
+    private let dropZoneDeadZone: CGFloat = 12  // Buffer between case hitboxes
+    
+    private func caseSection(caseIndex: Int, spec: CaseSpec) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            caseSeparator(index: caseIndex, spec: spec)
+            caseBody(caseIndex: caseIndex)
+        }
+        .background(
+            GeometryReader { geo in
+                Color.clear
+                    .onAppear {
+                        // The geo frame is already in workshop space (which includes
+                        // the .padding(.top, 44) on ProofWorkspaceView), so don't
+                        // offset again. Shrink hitbox by deadzone for a small buffer
+                        // between adjacent cases.
+                        var frame = geo.frame(in: .named(coordinateSpaceName))
+                        frame.origin.y += dropZoneDeadZone
+                        frame.size.height -= dropZoneDeadZone * 2
+                        onCaseDropZoneChanged?(caseIndex, frame)
+                    }
+                    .onChange(of: geo.frame(in: .named(coordinateSpaceName))) { _, newFrame in
+                        var frame = newFrame
+                        frame.origin.y += dropZoneDeadZone
+                        frame.size.height -= dropZoneDeadZone * 2
+                        onCaseDropZoneChanged?(caseIndex, frame)
+                    }
+            }
+        )
+    }
+
     // MARK: - Case Separator
 
     private func caseSeparator(index: Int, spec: CaseSpec) -> some View {
@@ -223,12 +254,12 @@ struct CasesBlockView: View {
 
         return HStack(spacing: 6) {
             Text("Case \(index + 1):")
-                .font(.subheadline.weight(.heavy))
+                .font(.body.weight(.heavy))
             Text(spec.condition.displayName(for: spec.expressions.joined(separator: ", ")))
-                .font(.body.weight(.medium))
+                .font(.title3.weight(.medium))
             if let subtitle = witnessSubtitle {
                 Text("(\(subtitle))")
-                    .font(.subheadline)
+                    .font(.body)
                     .foregroundStyle(.white.opacity(0.6))
             }
             Spacer()
@@ -320,9 +351,9 @@ struct CasesBlockView: View {
                     } label: {
                         HStack(spacing: 4) {
                             Image(systemName: "plus.circle")
-                                .font(.system(size: 12))
+                                .font(.system(size: 18))
                             Text("drag blocks here")
-                                .font(.caption)
+                                .font(.callout)
                         }
                         .foregroundStyle(.white.opacity(0.5))
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -349,9 +380,9 @@ struct CasesBlockView: View {
                     } label: {
                         HStack(spacing: 4) {
                             Image(systemName: "plus.circle.fill")
-                                .font(.system(size: 11))
+                                .font(.system(size: 16))
                             Text("add block")
-                                .font(.caption2)
+                                .font(.subheadline)
                         }
                         .foregroundStyle(.white.opacity(0.4))
                         .padding(.horizontal, 8)
@@ -374,17 +405,6 @@ struct CasesBlockView: View {
             }
         }
         .padding(.vertical, 2)
-        .background(
-            GeometryReader { geo in
-                Color.clear
-                    .onAppear {
-                        onCaseDropZoneChanged?(caseIndex, geo.frame(in: .named(coordinateSpaceName)))
-                    }
-                    .onChange(of: geo.frame(in: .named(coordinateSpaceName))) { _, newFrame in
-                        onCaseDropZoneChanged?(caseIndex, newFrame)
-                    }
-            }
-        )
     }
 
     // MARK: - Footer
@@ -399,7 +419,7 @@ struct CasesBlockView: View {
     private var errorRow: some View {
         if case .failure(let msg) = item.executionState {
             Text(msg)
-                .font(.caption2)
+                .font(.subheadline)
                 .foregroundStyle(.white)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
@@ -423,11 +443,11 @@ struct CasesBlockView: View {
         switch item.executionState {
         case .success:
             Image(systemName: "checkmark.circle.fill")
-                .font(.system(size: 12))
+                .font(.system(size: 18))
                 .foregroundStyle(.green)
         case .failure:
             Image(systemName: "xmark.circle.fill")
-                .font(.system(size: 12))
+                .font(.system(size: 18))
                 .foregroundStyle(.red)
         default:
             EmptyView()
@@ -490,9 +510,9 @@ private struct CaseSubItemRow: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 6) {
                 Image(systemName: item.blockType.icon)
-                    .font(.system(size: 12, weight: .bold))
+                    .font(.system(size: 18, weight: .bold))
                 Text(item.blockType.displayName.uppercased())
-                    .font(.caption2.weight(.heavy))
+                    .font(.subheadline.weight(.heavy))
                 Spacer()
                 stateIndicator
                 // Delete button
@@ -501,7 +521,7 @@ private struct CaseSubItemRow: View {
                         onDelete()
                     } label: {
                         Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 14))
+                            .font(.system(size: 21))
                             .foregroundStyle(.white.opacity(0.5))
                     }
                     .buttonStyle(.plain)
@@ -531,9 +551,9 @@ private struct CaseSubItemRow: View {
     private var stateIndicator: some View {
         switch item.executionState {
         case .success:
-            Image(systemName: "checkmark").font(.system(size: 8, weight: .bold)).foregroundStyle(.green)
+            Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundStyle(.green)
         case .failure:
-            Image(systemName: "xmark").font(.system(size: 8, weight: .bold)).foregroundStyle(.red)
+            Image(systemName: "xmark").font(.system(size: 12, weight: .bold)).foregroundStyle(.red)
         default:
             EmptyView()
         }
@@ -554,9 +574,9 @@ private struct CaseSubItemRow: View {
     
     private var useFields: some View {
         HStack(spacing: 6) {
-            Image(systemName: "book.closed").font(.system(size: 14))
+            Image(systemName: "book.closed").font(.system(size: 21))
             Text(item.theoremLabel.isEmpty ? "theorem" : item.theoremLabel)
-                .font(.system(size: 14, weight: .medium))
+                .font(.system(size: 21, weight: .medium))
                 .foregroundStyle(.white)
         }
     }
@@ -565,7 +585,7 @@ private struct CaseSubItemRow: View {
         VStack(alignment: .leading, spacing: 2) {
             if editingFields {
                 TextEditor(text: $item.equationText)
-                    .font(.system(size: 14, design: .monospaced))
+                    .font(.system(size: 21, design: .monospaced))
                     .foregroundStyle(.white)
                     .scrollContentBackground(.hidden)
                     .frame(minHeight: 32, maxHeight: 70)
@@ -577,7 +597,7 @@ private struct CaseSubItemRow: View {
                     .textInputAutocapitalization(.never)
             } else {
                 Text(item.equationText.isEmpty ? "tap to enter equations" : item.equationText)
-                    .font(.system(size: 14, design: .monospaced))
+                    .font(.system(size: 21, design: .monospaced))
                     .foregroundStyle(item.equationText.isEmpty ? .white.opacity(0.4) : .white)
                     .frame(maxWidth: .infinity, minHeight: 32, alignment: .topLeading)
                     .padding(4)
@@ -594,17 +614,17 @@ private struct CaseSubItemRow: View {
     private var thereforeFields: some View {
         HStack(spacing: 6) {
             miniField("expression", text: $item.expressionText)
-            Text("is").font(.system(size: 14)).foregroundStyle(.white.opacity(0.7))
-            Text(item.condition.displayName).font(.system(size: 14, weight: .medium)).foregroundStyle(.white)
+            Text("is").font(.system(size: 21)).foregroundStyle(.white.opacity(0.7))
+            Text(item.condition.displayName).font(.system(size: 21, weight: .medium)).foregroundStyle(.white)
             Spacer()
         }
     }
 
     private var introduceFields: some View {
         HStack(spacing: 6) {
-            Text("Let").font(.system(size: 14)).foregroundStyle(.white.opacity(0.8))
+            Text("Let").font(.system(size: 21)).foregroundStyle(.white.opacity(0.8))
             miniField("name", text: $item.variableName, maxW: 50)
-            Text("=").font(.system(size: 14)).foregroundStyle(.white.opacity(0.8))
+            Text("=").font(.system(size: 21)).foregroundStyle(.white.opacity(0.8))
             miniField("def", text: $item.definitionText, maxW: 100)
             Spacer()
         }
@@ -612,7 +632,7 @@ private struct CaseSubItemRow: View {
 
     private var assumeFields: some View {
         HStack(spacing: 6) {
-            Text(conditionDisplayText).font(.system(size: 14, weight: .medium)).foregroundStyle(.white)
+            Text(conditionDisplayText).font(.system(size: 21, weight: .medium)).foregroundStyle(.white)
             Spacer()
         }
     }
@@ -621,7 +641,7 @@ private struct CaseSubItemRow: View {
     private func miniField(_ placeholder: String, text: Binding<String>, maxW: CGFloat = 120) -> some View {
         if editingFields {
             TextField(placeholder, text: text)
-                .font(.system(size: 14, design: .monospaced)).foregroundStyle(.white)
+                .font(.system(size: 21, design: .monospaced)).foregroundStyle(.white)
                 .padding(.horizontal, 6).padding(.vertical, 4)
                 .background(Color.white.opacity(0.2))
                 .clipShape(RoundedRectangle(cornerRadius: 4))
@@ -630,7 +650,7 @@ private struct CaseSubItemRow: View {
                 .frame(maxWidth: maxW)
         } else {
             Text(text.wrappedValue.isEmpty ? placeholder : text.wrappedValue)
-                .font(.system(size: 14, design: .monospaced))
+                .font(.system(size: 21, design: .monospaced))
                 .foregroundStyle(text.wrappedValue.isEmpty ? .white.opacity(0.4) : .white)
                 .lineLimit(1)
                 .padding(.horizontal, 6).padding(.vertical, 4)

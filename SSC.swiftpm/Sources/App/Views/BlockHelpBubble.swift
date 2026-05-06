@@ -15,7 +15,7 @@ struct BlockHelpButton: View {
                     .font(.system(size: 7, weight: .heavy))
                     .foregroundStyle(Color(.label))
                     .frame(width: 16, height: 16)
-                    .background(Color(.systemBackground))
+                    .background(Color.appBackground)
                     .clipShape(Circle())
                     .overlay(Circle().stroke(Color(.label).opacity(0.4), lineWidth: 0.5))
             }
@@ -66,7 +66,7 @@ struct BlockHelpPopup: View {
             }
             .padding(10)
             .frame(width: popupWidth, alignment: .leading)
-            .background(Color(.systemBackground))
+            .background(Color.appBackground)
             .clipShape(RoundedRectangle(cornerRadius: 10))
             .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color(.label).opacity(0.3), lineWidth: 0.5))
             .shadow(color: .black.opacity(0.2), radius: 8, y: 3)

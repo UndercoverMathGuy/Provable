@@ -24,9 +24,21 @@ struct WorkshopView: View {
     // One-time drag tutorial
     @AppStorage("hasCompletedFirstDrag") private var hasCompletedFirstDrag: Bool = false
     
+    // Tutorial splash screen
+    @State private var showTutorialSplash: Bool = true
+    
+    // Track if initial layout complete
+    @State private var initialLayoutDone: Bool = false
+    
     // Count of user-placed (non-pre-placed) blocks in workspace
     private var userPlacedBlockCount: Int {
         viewModel.workspaceItems.filter { !$0.isPrePlaced }.count
+    }
+    
+    // Current tutorial step's highlighted block type (first use)
+    private var highlightedBlockType: WorkspaceBlockType? {
+        let currentStep = viewModel.plan.tutorialSteps.first { $0.stepIndex == userPlacedBlockCount }
+        return currentStep?.introducesBlockType
     }
 
     // Orientation from observer (stable, ignores keyboard)
@@ -48,10 +60,21 @@ struct WorkshopView: View {
     init(lessonId: Int) {
         self.lessonId = lessonId
         let plan = LessonPlan.plan(for: lessonId)
-        self._viewModel = State(initialValue: WorkshopViewModel(plan: plan))
+        // Read completed lessons directly from UserDefaults (the same key
+        // AppState writes to). Required at init-time so the VM can register
+        // the theorem catalog BEFORE replay; @Environment isn't available here.
+        let completedIDs = (UserDefaults.standard.array(forKey: "completedLessonIDs") as? [Int]) ?? []
+        self._viewModel = State(initialValue: WorkshopViewModel(
+            plan: plan,
+            completedLessonIDs: completedIDs
+        ))
     }
 
     private let workshopCoordinateSpace = "workshopSpace"
+
+    private var isDragTutorialActive: Bool {
+        !hasCompletedFirstDrag && !viewModel.isComplete && userPlacedBlockCount == 0 && !showTutorialSplash
+    }
 
     var body: some View {
         GeometryReader { geo in
@@ -68,16 +91,10 @@ struct WorkshopView: View {
                                         isBlockDraggedDown = isDraggingDown
                                     }
                                 },
-                                outerCoordinateSpaceName: workshopCoordinateSpace
+                                outerCoordinateSpaceName: workshopCoordinateSpace,
+                                isDragTutorialActive: isDragTutorialActive
                             )
-
-                            Divider()
-
-                            ProofSidebarView(
-                                viewModel: viewModel,
-                                isPortrait: true
-                            )
-                            .frame(width: sidebarWidth(for: geo.size.width))
+                            .padding(.top, 44)
                         }
                         
                         HorizontalPaletteView(
@@ -115,13 +132,15 @@ struct WorkshopView: View {
                                 startTapInsertAnimation(type: type)
                             },
                             animatingBlockType: tapInsertType,
+                            highlightedBlockType: highlightedBlockType,
                             isBlockBeingDraggedDown: isBlockDraggedDown,
                             onHelpTapped: { type, frame in
                                 helpAnchorFrame = frame
                                 helpBlockType = helpBlockType == type ? nil : type
                             }
                         )
-                                            }
+                    }
+                    .padding(.top, 44)
                 } else {
                     // Landscape layout: palette on left, workspace center, sidebar right
                     HStack(spacing: 0) {
@@ -152,29 +171,25 @@ struct WorkshopView: View {
                         }, onBlockTapped: { type in
                             guard !viewModel.isComplete else { return }
                             startTapInsertAnimation(type: type)
-                        }, animatingBlockType: tapInsertType, onHelpTapped: { type, frame in
+                        }, animatingBlockType: tapInsertType, highlightedBlockType: highlightedBlockType, onHelpTapped: { type, frame in
                             withAnimation(.spring(response: 0.25, dampingFraction: 0.8)) {
                                 helpBlockType = helpBlockType == type ? nil : type
                                 helpAnchorFrame = frame
                             }
                         })
                         .frame(width: paletteWidth)
+                        .padding(.top, 44)
                         
                         Divider()
 
                         ProofWorkspaceView(
                             viewModel: viewModel,
-                            outerCoordinateSpaceName: workshopCoordinateSpace
+                            outerCoordinateSpaceName: workshopCoordinateSpace,
+                            isDragTutorialActive: isDragTutorialActive
                         )
-
-                        Divider()
-
-                        ProofSidebarView(
-                            viewModel: viewModel,
-                            isPortrait: false
-                        )
-                        .frame(width: sidebarWidth(for: geo.size.width))
+                        .padding(.top, 44)
                     }
+                    .padding(.top, 44)
                 }
 
             // Floating palette drag block
@@ -203,20 +218,46 @@ struct WorkshopView: View {
             }
 
             // One-time drag tutorial overlay
-            if !hasCompletedFirstDrag && !viewModel.isComplete && userPlacedBlockCount == 0 {
+            if !hasCompletedFirstDrag && !viewModel.isComplete && userPlacedBlockCount == 0 && !showTutorialSplash {
                 DragTutorialOverlay(
                     paletteWidth: paletteWidth,
-                    sidebarWidth: sidebarWidth(for: geo.size.width),
+                    sidebarWidth: 0,
                     isPortrait: isPortrait
                 )
                 .allowsHitTesting(false)
                 .zIndex(9999)
                 .transition(.opacity)
             }
+            
+            // Tutorial splash screen
+            if showTutorialSplash {
+                TutorialSplashView(
+                    pages: viewModel.plan.tutorialPages,
+                    lessonTitle: viewModel.plan.title,
+                    onDismiss: {
+                        withAnimation(.easeOut(duration: 0.25)) {
+                            showTutorialSplash = false
+                        }
+                    }
+                )
+                .zIndex(10003)
+                .transition(.opacity)
+            }
 
         }
         }
+        .ignoresSafeArea(.keyboard)
+        .ignoresSafeArea(.container, edges: .top)
+        .safeAreaInset(edge: .top) {
+            Color.clear.frame(height: 0)
+        }
+        .toolbarBackground(.visible, for: .navigationBar)
         .coordinateSpace(name: workshopCoordinateSpace)
+        .transaction { transaction in
+            if !initialLayoutDone {
+                transaction.disablesAnimations = true
+            }
+        }
         .onTapGesture {
             // Dismiss keyboard when tapping outside text fields
             UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
@@ -231,6 +272,8 @@ struct WorkshopView: View {
                 Button("Restart", systemImage: "arrow.counterclockwise") {
                     viewModel.restart()
                 }
+                .blur(radius: showTutorialSplash ? 4 : 0)
+                .disabled(showTutorialSplash)
             }
         }
         .onChange(of: viewModel.isComplete) { _, isComplete in
@@ -245,15 +288,8 @@ struct WorkshopView: View {
             }
         }
         .onAppear {
-            // Populate theorems without animation to avoid layout jump
-            var transaction = Transaction()
-            transaction.disablesAnimations = true
-            withTransaction(transaction) {
-                if viewModel.availableTheorems.isEmpty {
-                    populateAvailableTheorems()
-                }
-            }
-            // Layout stability is now set in GeometryReader
+            // Mark initial layout done
+            initialLayoutDone = true
         }
     }
     
@@ -289,146 +325,6 @@ struct WorkshopView: View {
         }
     }
     
-    private func populateAvailableTheorems() {
-        var theorems: [(label: String, displayName: String)] = []
-        var seenLabels: Set<String> = []
-        
-        // Add pre-registered theorems for current lesson
-        for theorem in viewModel.plan.preRegisteredTheorems {
-            theorems.append((theorem.label, formatTheoremName(theorem.entry.name)))
-            seenLabels.insert(theorem.label)
-        }
-        
-        // Add theorems from completed lessons (or all lessons if DEBUG_UNLOCK_ALL_LESSONS)
-        // Skip lessons that are already covered by pre-registered theorems
-        let lessonsToInclude: [ProofLesson]
-        if DEBUG_UNLOCK_ALL_LESSONS {
-            lessonsToInclude = appState.lessons.filter { $0.id != lessonId }
-        } else {
-            lessonsToInclude = appState.lessons.filter { $0.status == .completed && $0.id != lessonId }
-        }
-        
-        // Map pre-registered theorem names to lesson IDs they represent
-        // Use exact matching on theorem conclusion to avoid false positives
-        let preRegisteredLessonIds: Set<Int> = Set(viewModel.plan.preRegisteredTheorems.compactMap { theorem -> Int? in
-            // Check if this pre-registered theorem's conclusion matches a lesson's goal
-            for lesson in appState.lessons {
-                let plan = LessonPlan.plan(for: lesson.id)
-                // Match by comparing the theorem conclusion with the lesson's goal
-                let theoremConclusion = theorem.entry.conclusion.joined()
-                let lessonGoal = plan.goalCondition.mmPredicate + "(" + plan.goalExpressions.joined(separator: ",") + ")"
-                // Normalize for comparison
-                let normalizedTheorem = theoremConclusion.replacingOccurrences(of: " ", with: "")
-                let normalizedGoal = lessonGoal.replacingOccurrences(of: " ", with: "")
-                if normalizedTheorem == normalizedGoal {
-                    return lesson.id
-                }
-            }
-            return nil
-        })
-        
-        for lesson in lessonsToInclude {
-            // Skip if this lesson is already represented by a pre-registered theorem
-            if preRegisteredLessonIds.contains(lesson.id) {
-                continue
-            }
-            
-            let plan = LessonPlan.plan(for: lesson.id)
-            let label = "lesson_\(lesson.id)"
-            
-            // Skip if we've already seen this label
-            if seenLabels.contains(label) {
-                continue
-            }
-            seenLabels.insert(label)
-            
-            // Create theorem from the lesson's proven statement
-            let hypotheses = plan.prePopulatedAssumes.map { assume -> [String] in
-                var tokens: [String] = [assume.condition.mmPredicate, "("]
-                for (i, expr) in assume.expressions.enumerated() {
-                    if i > 0 { tokens.append(",") }
-                    tokens.append(contentsOf: tokenizeExpression(expr))
-                }
-                tokens.append(")")
-                return tokens
-            }
-            
-            var conclusionTokens: [String] = [plan.goalCondition.mmPredicate, "("]
-            for (i, expr) in plan.goalExpressions.enumerated() {
-                if i > 0 { conclusionTokens.append(",") }
-                conclusionTokens.append(contentsOf: tokenizeExpression(expr))
-            }
-            conclusionTokens.append(")")
-            
-            let allExprs = plan.goalExpressions + plan.prePopulatedAssumes.flatMap { $0.expressions }
-            let variables = extractVariables(from: allExprs)
-            
-            let entry = TheoremEntry(
-                name: plan.title,
-                hypotheses: hypotheses,
-                conclusion: conclusionTokens,
-                variables: variables
-            )
-            
-            // Register theorem in proof context and store for re-registration
-            viewModel.proofContext.registerTheorem(entry, label: label)
-            viewModel.registeredTheoremEntries.append((label, entry))
-            
-            theorems.append((label, plan.title))
-        }
-        
-        viewModel.availableTheorems = theorems
-    }
-    
-    private func formatTheoremName(_ name: String) -> String {
-        name.replacingOccurrences(of: "_", with: " ")
-    }
-    
-    private func extractVariables(from expressions: [String]) -> [String] {
-        var vars = Set<String>()
-        for expr in expressions {
-            for char in expr where char.isLetter && char.isLowercase {
-                vars.insert(String(char))
-            }
-        }
-        return vars.sorted()
-    }
-    
-    private func tokenizeExpression(_ expr: String) -> [String] {
-        var tokens: [String] = []
-        var current = ""
-        let operators = Set<Character>("+-*/^(),")
-        
-        for char in expr {
-            if char.isWhitespace {
-                if !current.isEmpty {
-                    tokens.append(current)
-                    current = ""
-                }
-            } else if operators.contains(char) {
-                if !current.isEmpty {
-                    tokens.append(current)
-                    current = ""
-                }
-                tokens.append(String(char))
-            } else {
-                current.append(char)
-            }
-        }
-        
-        if !current.isEmpty {
-            tokens.append(current)
-        }
-        
-        // Wrap in parentheses if multiple tokens (compound expression)
-        if tokens.count > 1 {
-            tokens.insert("(", at: 0)
-            tokens.append(")")
-        }
-        
-        return tokens
-    }
-
     // MARK: - Floating Palette Block
 
     private func morphProgress(for drag: PaletteDragState) -> CGFloat {
@@ -490,7 +386,7 @@ struct WorkshopView: View {
         .scaleEffect(1.0 + morph * 0.05)
         .position(
             x: drag.startPosition.x + drag.offset.width,
-            y: drag.startPosition.y + drag.offset.height
+            y: drag.startPosition.y + drag.offset.height + 44
         )
         .zIndex(10000)
         .animation(.spring(response: 0.25, dampingFraction: 0.85), value: morph >= 0.5)

@@ -40,7 +40,7 @@ struct ProofCompleteBadge: View {
                     .blur(radius: 12)
                     .opacity(0.08 + 0.04 * badgeGlowPhase)
                 RoundedRectangle(cornerRadius: 20)
-                    .fill(Color(.systemBackground).opacity(0.85))
+                    .fill(Color.appBackground.opacity(0.85))
                 RoundedRectangle(cornerRadius: 20)
                     .fill(.ultraThinMaterial)
                     .shadow(color: .black.opacity(0.2), radius: 20, y: 8)

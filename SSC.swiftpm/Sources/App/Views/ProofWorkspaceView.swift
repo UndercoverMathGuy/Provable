@@ -6,6 +6,7 @@ struct ProofWorkspaceView: View {
     var isPortraitMode: Bool = false
     var onDragDownStateChanged: ((Bool) -> Void)? = nil
     var outerCoordinateSpaceName: String? = nil
+    var isDragTutorialActive: Bool = false
 
     private let notchDepth: CGFloat = 6
     private let workspaceCoordinateSpace = "proofWorkspaceSpace"
@@ -19,8 +20,30 @@ struct ProofWorkspaceView: View {
     @State private var dropTargetIndex: Int? = nil  // Where the block will be inserted
     @State private var blockFrames: [UUID: CGRect] = [:]  // Track block positions
     @State private var hasAppeared: Bool = false  // Prevent animation on initial load
+    @State private var displayedHintStep: Int = 0  // Delayed hint step
+    @State private var isHintVisible: Bool = true  // For fade transition
+    @State private var keyboardHeight: CGFloat = 0
     
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    
+    /// Current user step = count of VERIFIED user-placed blocks
+    /// Only advances when block is successfully verified, not just placed
+    private var verifiedStepCount: Int {
+        let userPlacedItems = viewModel.workspaceItems.filter { !$0.isPrePlaced }
+        let verifiedCount = userPlacedItems.filter { $0.executionState == .success }.count
+        return verifiedCount
+    }
+    
+    /// Current tutorial step for the user's progress (uses delayed display step)
+    private var currentTutorialStep: TutorialStep? {
+        viewModel.plan.tutorialSteps.first { $0.stepIndex == displayedHintStep }
+    }
+    
+    /// Current case hint (defaults to case 0 if no case active)
+    private var currentCaseHint: String? {
+        let caseIndex = viewModel.activeCaseContext?.caseIndex ?? 0
+        return viewModel.plan.caseHint(for: caseIndex)
+    }
 
     var body: some View {
         GeometryReader { geo in
@@ -111,6 +134,20 @@ struct ProofWorkspaceView: View {
                                 dropIndicatorView()
                             }
                             
+                            // Tutorial text below blocks (case hint takes priority)
+                            Group {
+                                if let caseHint = currentCaseHint {
+                                    caseHintTextView(text: caseHint)
+                                } else if let step = currentTutorialStep {
+                                    tutorialTextView(step: step)
+                                }
+                            }
+                            .padding(.top, isDragTutorialActive ? 100 : 0)
+                            .opacity(isHintVisible ? 1 : 0)
+                            .offset(y: isHintVisible ? 0 : 8)
+                            .animation(.spring(response: 0.45, dampingFraction: 0.85), value: isHintVisible)
+                            .animation(.easeInOut(duration: 0.25), value: isDragTutorialActive)
+                            
                             // Tap on empty space clears case context
                             Color.clear
                                 .frame(height: 120)
@@ -118,6 +155,10 @@ struct ProofWorkspaceView: View {
                                 .onTapGesture {
                                     viewModel.activeCaseContext = nil
                                 }
+
+                            // Trailing spacer that grows with the keyboard so scrollTo(.center) has room
+                            Color.clear
+                                .frame(height: keyboardHeight > 0 ? geo.size.height * 0.5 : 0)
                         }
                         .padding(.top, 20)
                         .padding(.leading, 16)
@@ -125,11 +166,41 @@ struct ProofWorkspaceView: View {
                         .animation(hasAppeared && !reduceMotion ? .spring(response: 0.4, dampingFraction: 0.85) : nil, value: viewModel.workspaceItems.map(\.id))
                     }
                     .scrollDismissesKeyboard(.interactively)
+                    .safeAreaInset(edge: .bottom, spacing: 0) {
+                        Color.clear.frame(height: keyboardHeight)
+                    }
                     .onAppear {
+                        // Sync displayed hint with actual proof state
+                        displayedHintStep = verifiedStepCount
                         // Delay enabling animations to prevent initial load jump
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
                             hasAppeared = true
                         }
+                    }
+                    .onChange(of: verifiedStepCount) { oldStep, newStep in
+                        guard newStep != oldStep else { return }
+                        withAnimation(.easeOut(duration: 0.2)) {
+                            isHintVisible = false
+                        }
+                        // Advancing keeps the celebration delay; regressing (reset) snaps back fast
+                        let delay = newStep > oldStep ? 1.0 : 0.2
+                        DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                            displayedHintStep = newStep
+                            withAnimation(.easeIn(duration: 0.3)) {
+                                isHintVisible = true
+                            }
+                        }
+                    }
+                    .onChange(of: viewModel.workspaceItems.map(\.id)) { _, _ in
+                        // Re-sync if blocks added/removed/reordered without changing verified count
+                        guard displayedHintStep != verifiedStepCount else { return }
+                        displayedHintStep = verifiedStepCount
+                    }
+                    .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
+                        updateKeyboard(from: note, proxy: proxy)
+                    }
+                    .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { note in
+                        updateKeyboard(from: note, proxy: proxy, forceHidden: true)
                     }
                     .onChange(of: viewModel.workspaceItems.count) { oldCount, newCount in
                         // Only scroll when adding new items, not on initial load
@@ -147,7 +218,40 @@ struct ProofWorkspaceView: View {
             }
             .coordinateSpace(name: workspaceCoordinateSpace)
         }
-        .background(Color(.systemGroupedBackground))
+        .background(Color.appGroupedBackground)
+    }
+
+    // MARK: - Keyboard Tracking
+
+    /// Single source of truth for keyboard-driven layout: matches the system
+    /// keyboard's animation curve + duration so the inset, the trailing spacer,
+    /// and the scrollTo all move on the same timeline (no jumpy double-animation).
+    private func updateKeyboard(from note: Notification, proxy: ScrollViewProxy, forceHidden: Bool = false) {
+        let info = note.userInfo
+        let endFrame = (info?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect) ?? .zero
+        let duration = (info?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double) ?? 0.25
+        let curveRaw = (info?[UIResponder.keyboardAnimationCurveUserInfoKey] as? Int) ?? 0
+
+        // Convert keyboard frame into this view's coordinate space to get the
+        // portion that actually overlaps (handles split / floating keyboards).
+        let screenHeight = UIScreen.main.bounds.height
+        let overlap = forceHidden ? 0 : max(0, screenHeight - endFrame.minY)
+
+        let animation: Animation = {
+            switch UIView.AnimationCurve(rawValue: curveRaw) ?? .easeInOut {
+            case .easeIn:    return .easeIn(duration: duration)
+            case .easeOut:   return .easeOut(duration: duration)
+            case .linear:    return .linear(duration: duration)
+            default:         return .easeInOut(duration: duration)
+            }
+        }()
+
+        withAnimation(animation) {
+            keyboardHeight = overlap
+            if let last = viewModel.workspaceItems.last {
+                proxy.scrollTo(last.id, anchor: overlap > 0 ? .center : .bottom)
+            }
+        }
     }
 
     // MARK: - Dragged Block Overlay
@@ -238,6 +342,64 @@ struct ProofWorkspaceView: View {
             RoundedRectangle(cornerRadius: 8)
                 .fill(casesColor)
         )
+    }
+
+    // MARK: - Case Hint Text View
+    
+    private func caseHintTextView(text: String) -> some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 6) {
+                Image(systemName: "arrow.branch")
+                    .font(.system(size: 14, weight: .semibold))
+                Text("Case \((viewModel.activeCaseContext?.caseIndex ?? 0) + 1)")
+                    .font(.subheadline.weight(.semibold))
+            }
+            .foregroundStyle(WorkspaceBlockType.cases.color.opacity(0.8))
+            
+            MarkdownText(
+                text,
+                equationColor: WorkspaceBlockType.cases.color.opacity(0.7),
+                equationFont: .system(.body, design: .rounded).italic().weight(.bold)
+            )
+                .font(.system(.body, design: .rounded))
+                .foregroundStyle(Color.primary.opacity(0.7))
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 24)
+        .padding(.vertical, 20)
+    }
+
+    // MARK: - Tutorial Text View
+    
+    private func tutorialTextView(step: TutorialStep) -> some View {
+        VStack(spacing: 8) {
+            if let blockType = step.introducesBlockType {
+                HStack(spacing: 6) {
+                    Image(systemName: blockType.icon)
+                        .font(.system(size: 14, weight: .semibold))
+                    Text("New: \(blockType.displayName)")
+                        .font(.subheadline.weight(.semibold))
+                }
+                .foregroundStyle(blockType.color)
+            }
+
+            MarkdownText(
+                step.text,
+                equationColor: step.introducesBlockType?.color ?? .accentColor,
+                equationFont: .system(.body, design: .rounded).italic().weight(.bold),
+                textColor: Color(UIColor { traits in
+                    traits.userInterfaceStyle == .dark
+                        ? UIColor(white: 1.0, alpha: 0.6)
+                        : UIColor(white: 0.0, alpha: 0.6)
+                })
+            )
+                .font(.system(.body, design: .rounded).weight(.semibold))
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 24)
+        .padding(.vertical, 20)
     }
 
     // MARK: - Drop Indicator View
@@ -388,7 +550,7 @@ struct ProofWorkspaceView: View {
         let firstMovableIndex = viewModel.workspaceItems.firstIndex { !$0.isPrePlaced } ?? 0
         
         // Estimate block heights (approximate - each block is roughly 60-80pt)
-        let estimatedBlockHeight: CGFloat = 70
+        let estimatedBlockHeight: CGFloat = 105
         let topPadding: CGFloat = 20
         
         // Calculate cumulative heights to find drop position
@@ -527,7 +689,7 @@ struct ProofWorkspaceView: View {
     /// Calculate drop target based on translation Y (relative movement)
     private func calculateDropTargetFromTranslation(translationY: CGFloat, fromIndex: Int) -> Int? {
         let firstMovableIndex = viewModel.workspaceItems.firstIndex { !$0.isPrePlaced } ?? 0
-        let estimatedBlockHeight: CGFloat = 70
+        let estimatedBlockHeight: CGFloat = 105
         
         // Calculate how many blocks we've moved past
         let blocksMoved = Int(translationY / estimatedBlockHeight)
